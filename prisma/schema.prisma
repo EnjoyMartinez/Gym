@@ -1,0 +1,332 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ThemeMode {
+  dark
+}
+
+enum Locale {
+  es
+  gl
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+  free
+}
+
+enum MeasurementType {
+  mass
+  volume
+  unit
+}
+
+enum FavoriteTargetType {
+  food
+  recipe
+  meal_entry
+}
+
+enum RecentEntryType {
+  food
+  recipe
+  meal_entry
+}
+
+enum MealEntryItemType {
+  food
+  recipe
+  quick_add
+}
+
+enum FoodSourceType {
+  seeded
+  custom
+}
+
+enum MetricKey {
+  calories
+  protein
+  carbs
+  fat
+  fiber
+}
+
+enum WidgetSize {
+  sm
+  md
+  lg
+}
+
+model Profile {
+  id                    String                  @id @default(cuid())
+  // Future auth providers should map their stable user identifier here.
+  // The rest of the app should keep working against profileId, not directly
+  // against provider-specific ids, so local mode and cloud mode share the same shape.
+  authUserId            String?                 @unique
+  displayName           String                  @default("Usuario local")
+  locale                Locale                  @default(es)
+  theme                 ThemeMode               @default(dark)
+  timezone              String                  @default("Europe/Madrid")
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  settings              UserSettings?
+  dailyGoals            DailyGoal[]
+  customFoods           Food[]                  @relation("CustomFoodsByProfile")
+  recipes               Recipe[]
+  mealEntries           MealEntry[]
+  favorites             Favorite[]
+  recentEntries         RecentEntry[]
+  dashboardWidgets      DashboardWidgetConfig[]
+  metricPreferences     MetricPreference[]
+}
+
+model UserSettings {
+  id                   String   @id @default(cuid())
+  profileId            String   @unique
+  defaultHomeTab       String   @default("dashboard")
+  useFlexibleMealSlots Boolean  @default(true)
+  preferredStartScreen String   @default("inicio")
+  animationsEnabled    Boolean  @default(true)
+  compactMode          Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  profile              Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model DailyGoal {
+  id             String   @id @default(cuid())
+  profileId      String
+  effectiveDate  DateTime
+  caloriesTarget Int
+  proteinTarget  Float
+  carbsTarget    Float
+  fatTarget      Float
+  fiberTarget    Float?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  profile        Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, effectiveDate])
+  @@index([profileId, effectiveDate])
+}
+
+model Food {
+  id                    String              @id @default(cuid())
+  slug                  String              @unique
+  // Seeded foods stay global. Custom foods attach to a profile and can later
+  // be synced remotely without changing the consumer model.
+  createdByProfileId    String?
+  name                  String
+  brand                 String?
+  category              String?
+  sourceType            FoodSourceType      @default(seeded)
+  measurementType       MeasurementType     @default(mass)
+  baseAmount            Float               @default(100)
+  baseUnit              String              @default("g")
+  calories              Float
+  protein               Float
+  carbs                 Float
+  fat                   Float
+  fiber                 Float?
+  notes                 String?
+  barcode               String?
+  isLiquid              Boolean             @default(false)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  createdByProfile      Profile?            @relation("CustomFoodsByProfile", fields: [createdByProfileId], references: [id], onDelete: SetNull)
+  servingOptions        FoodServingOption[]
+  recipeItems           RecipeItem[]
+  mealEntryItems        MealEntryItem[]
+  favorites             Favorite[]
+  recentEntries         RecentEntry[]
+
+  @@index([createdByProfileId])
+  @@index([name])
+}
+
+model FoodServingOption {
+  id                String          @id @default(cuid())
+  foodId            String
+  label             String
+  measurementType   MeasurementType
+  amount            Float
+  unit              String
+  gramsEquivalent   Float?
+  millilitersEq     Float?
+  isDefault         Boolean         @default(false)
+  sortOrder         Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  food              Food            @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@index([foodId, sortOrder])
+}
+
+model Recipe {
+  id             String          @id @default(cuid())
+  profileId      String
+  slug           String          @unique
+  name           String
+  description    String?
+  servings       Float           @default(1)
+  defaultMealType MealType?
+  notes          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  profile        Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  items          RecipeItem[]
+  mealEntryItems MealEntryItem[]
+  favorites      Favorite[]
+  recentEntries  RecentEntry[]
+
+  @@index([profileId])
+}
+
+model RecipeItem {
+  id              String   @id @default(cuid())
+  recipeId        String
+  foodId          String
+  quantity        Float
+  unit            String
+  gramsEquivalent Float?
+  millilitersEq   Float?
+  sortOrder       Int      @default(0)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  recipe          Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  food            Food     @relation(fields: [foodId], references: [id], onDelete: Restrict)
+
+  @@index([recipeId, sortOrder])
+}
+
+model MealEntry {
+  id                String            @id @default(cuid())
+  profileId         String
+  consumedAt        DateTime
+  entryDate         DateTime
+  mealType          MealType
+  customMealLabel   String?
+  notes             String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  profile           Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  items             MealEntryItem[]
+  favorites         Favorite[]
+  recentEntries     RecentEntry[]
+
+  @@index([profileId, entryDate])
+  @@index([profileId, consumedAt])
+}
+
+model MealEntryItem {
+  id                  String            @id @default(cuid())
+  mealEntryId         String
+  itemType            MealEntryItemType @default(food)
+  foodId              String?
+  recipeId            String?
+  nameSnapshot        String
+  quantity            Float
+  unit                String
+  gramsEquivalent     Float?
+  millilitersEq       Float?
+  caloriesSnapshot    Float
+  proteinSnapshot     Float
+  carbsSnapshot       Float
+  fatSnapshot         Float
+  fiberSnapshot       Float?
+  sortOrder           Int               @default(0)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  mealEntry           MealEntry         @relation(fields: [mealEntryId], references: [id], onDelete: Cascade)
+  food                Food?             @relation(fields: [foodId], references: [id], onDelete: SetNull)
+  recipe              Recipe?           @relation(fields: [recipeId], references: [id], onDelete: SetNull)
+
+  @@index([mealEntryId, sortOrder])
+}
+
+model Favorite {
+  id          String             @id @default(cuid())
+  profileId   String
+  targetType  FavoriteTargetType
+  // targetKey is intentionally denormalized so favorites can keep a stable
+  // lookup key even if later we introduce remote ids, sync metadata, or new target kinds.
+  targetKey   String
+  foodId      String?
+  recipeId    String?
+  mealEntryId String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  profile     Profile            @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  food        Food?              @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  recipe      Recipe?            @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  mealEntry   MealEntry?         @relation(fields: [mealEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, targetKey])
+  @@index([profileId, targetType])
+}
+
+model RecentEntry {
+  id          String          @id @default(cuid())
+  profileId   String
+  entryType   RecentEntryType
+  // Same strategy as Favorite.targetKey: keep an app-level stable key that
+  // is independent from a specific transport or auth provider.
+  targetKey   String
+  foodId      String?
+  recipeId    String?
+  mealEntryId String?
+  lastUsedAt  DateTime        @default(now())
+  usageCount  Int             @default(1)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  profile     Profile         @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  food        Food?           @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  recipe      Recipe?         @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  mealEntry   MealEntry?      @relation(fields: [mealEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, targetKey])
+  @@index([profileId, lastUsedAt])
+}
+
+model DashboardWidgetConfig {
+  id             String     @id @default(cuid())
+  profileId      String
+  widgetKey      String
+  titleOverride  String?
+  position       Int
+  size           WidgetSize @default(md)
+  isVisible      Boolean    @default(true)
+  settingsJson   String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  profile        Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, widgetKey])
+  @@index([profileId, position])
+}
+
+model MetricPreference {
+  id             String    @id @default(cuid())
+  profileId      String
+  metricKey      MetricKey
+  labelOverride  String?
+  isVisible      Boolean   @default(true)
+  sortOrder      Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  profile        Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, metricKey])
+  @@index([profileId, sortOrder])
+}

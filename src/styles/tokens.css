@@ -1,0 +1,28 @@
+:root {
+  --color-bg: #06101b;
+  --color-bg-deep: #030814;
+  --color-surface: rgba(11, 19, 31, 0.84);
+  --color-surface-elevated: rgba(18, 29, 46, 0.94);
+  --color-surface-soft: rgba(255, 255, 255, 0.04);
+  --color-stroke: rgba(148, 163, 184, 0.14);
+  --color-stroke-strong: rgba(148, 163, 184, 0.22);
+  --color-text: #f8fbff;
+  --color-muted: #91a4bd;
+  --color-muted-strong: #b6c5d8;
+  --color-primary: #68a8ff;
+  --color-primary-strong: #8bc0ff;
+  --color-primary-soft: rgba(104, 168, 255, 0.16);
+  --color-success: #39d7a0;
+  --color-warning: #f7b84b;
+  --color-danger: #fb7185;
+  --shadow-panel: 0 24px 80px rgba(2, 8, 23, 0.42);
+  --shadow-soft: 0 12px 32px rgba(2, 8, 23, 0.2);
+  --shadow-focus: 0 0 0 4px rgba(104, 168, 255, 0.18);
+  --radius-panel: 2rem;
+  --radius-card: 1.5rem;
+  --metric-calories: #60a5fa;
+  --metric-protein: #34d399;
+  --metric-carbs: #f59e0b;
+  --metric-fat: #f472b6;
+  --panel-blur: blur(24px);
+}

@@ -1,0 +1,10 @@
+.next
+node_modules
+dist
+coverage
+public/sw.js
+public/workbox-*.js
+public/fallback-*.js
+prisma/dev.db
+prisma/dev.db-journal
+.env
